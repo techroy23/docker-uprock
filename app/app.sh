@@ -71,7 +71,7 @@ release_uprock_update_lock() {
 }
 
 run_uprock_version_check() {
-  if ! UPROCK_VERSION_CHECK_RESULT="$(node /usr/local/bin/version-check.js 2>/dev/null)"; then
+  if ! UPROCK_VERSION_CHECK_RESULT="$(node /app/version-check.js 2>/dev/null)"; then
     UPROCK_VERSION_CHECK_RESULT='{"event":"UPROCK_VERSION_CHECK","status":"unavailable","currentVersion":null,"latestVersion":null,"updateAvailable":null,"mode":"check_only","reason":"checker_failed"}'
   fi
 
@@ -352,7 +352,7 @@ start_log_forwarder() {
 }
 
 start_health_server() {
-  node /usr/local/bin/health-server.js &
+  node /app/health-server.js &
   HEALTH_SERVER_PID=$!
 }
 
@@ -468,7 +468,7 @@ case "$command_name" in
       show_usage
       exit 2
     fi
-    exec node /usr/local/bin/health-server.js
+    exec node /app/health-server.js
     ;;
   help|-h|--help)
     show_usage

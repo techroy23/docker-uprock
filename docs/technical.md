@@ -2,13 +2,13 @@
 
 ## Image and Compose setup
 
-`Dockerfile` uses Node 22 Bookworm slim, installs `uprock@latest` as the non-root `node` user under `/opt/uprock-cli/base`, and adds Chromium’s headless shell. Compose builds the image as `local/uprock:latest`.
+`Dockerfile` uses Node 22 Bookworm slim, sets `/app` as the working directory, installs `uprock@latest` as the non-root `node` user under `/opt/uprock-cli/base`, and adds Chromium’s headless shell. `docker-compose.yml` builds the image as `local/uprock:latest`.
 
-`compose.yaml` publishes `0.0.0.0:9876:9876`, leaves the Docker memory limit unset, sets `/dev/shm` to 1 GB, and mounts the named `uprock-data` volume at `/data`. Runtime-installed CLI versions live under `/opt/uprock-cli`, outside that volume. Recreating the container removes those versions; the startup check fetches the current npm version again.
+`docker-compose.yml` publishes `0.0.0.0:9876:9876`, leaves the Docker memory limit unset, sets `/dev/shm` to 1 GB, and mounts the named `uprock-data` volume at `/data`. Runtime-installed CLI versions live under `/opt/uprock-cli`, outside that volume. Recreating the container removes those versions; the startup check fetches the current npm version again.
 
 ## Entry point and login
 
-`app.sh` is the container entry point and supervisor. It provides these commands:
+`app/app.sh` is copied to `/app/app.sh`, which is the container entry point and supervisor. The Dockerfile also links it to `/usr/local/bin/app.sh`, keeping `docker compose exec uprock app.sh ...` usable. It provides these commands:
 
 - `get-code EMAIL` requests an email code and saves the returned session ID in `/data/.uprock-login-session`.
 - `post-code CODE` confirms the code, enables daemon supervision with `/data/.uprock-daemon-enabled`, checks for updates, and starts the daemon.
@@ -18,9 +18,9 @@ The daemon log is `/data/.local/share/UpRock/logs/daemon.log`. The forwarder wai
 
 ## Update flow
 
-`version-check.js` reads the package version from the active prefix, asks npm for the `uprock` package’s `latest` version, compares the two with SemVer, and prints a structured result. It never installs packages itself.
+`app/version-check.js` reads the package version from the active prefix, asks npm for the `uprock` package’s `latest` version, compares the two with SemVer, and prints a structured result. It never installs packages itself.
 
-`app.sh` performs updates as follows:
+`app/app.sh` performs updates as follows:
 
 1. Check npm before the daemon starts and again at 00:00 UTC each day. The scheduler wakes at least every 30 seconds.
 2. Install the exact version returned by the check into `/opt/uprock-cli/versions/<version>`. The image-baked package under `/opt/uprock-cli/base` remains available as a fallback.
@@ -34,7 +34,7 @@ The image build and runtime updater both use npm’s moving `latest` tag. Builds
 
 ## Health and privacy
 
-`health-server.js` serves `GET /health` on `0.0.0.0:9876`. It reports daemon, authentication, earning, browser, work, speed-test, WebSocket, event, and cgroup resource status. Event and severity counts cover the last four hours, with a 2 MiB log-read cap. The endpoint keeps up to 20 recent sanitized issue summaries and does not return raw log lines or structured payloads. Browser checks older than 90 minutes are stale.
+`app/health-server.js` serves `GET /health` on `0.0.0.0:9876`. It reports daemon, authentication, earning, browser, work, speed-test, WebSocket, event, and cgroup resource status. Event and severity counts cover the last four hours, with a 2 MiB log-read cap. The endpoint keeps up to 20 recent sanitized issue summaries and does not return raw log lines or structured payloads. Browser checks older than 90 minutes are stale.
 
 The endpoint has no authentication. Compose publishes it on all host interfaces, so network reachability depends on the host and network configuration. The daemon logs are different: Docker receives the complete, unfiltered output as requested.
 
@@ -42,16 +42,17 @@ The daemon-status probe used during update rollback checks process status, not e
 
 ## Useful commands
 
-Run these from `/root/uprock`:
+Run these from the repository root:
 
 ```sh
 docker compose config --quiet
 docker compose up -d --build
 docker compose ps
+docker compose exec uprock app.sh help
 docker compose exec uprock /opt/uprock-cli/current/bin/uprock daemon status
 curl http://127.0.0.1:9876/health
 docker compose logs -f uprock
-sh -n app.sh
+sh -n app/app.sh
 ```
 
 `docker compose down` removes the container but keeps `uprock-data`. `docker compose down -v` also deletes the volume and saved CLI state.
@@ -62,4 +63,4 @@ The latest-tag image built and ran the CLI as UID 1000 (`node`). At verification
 
 The deployed health endpoint returned `ok` for daemon, authentication, earning, and browser checks after container recreation. The `uprock-data` volume remained mounted and the container had no restarts.
 
-A separate four-hour observation recorded 236 successful health samples and no container restarts. Average CPU was about 0.44%, with a 22.65% peak. Average memory was about 32.10 MiB, with a 79.70 MiB peak. One WebSocket read warning recovered after six seconds; another warning just after the observation did the same. Sanitized checkpoint data is in `monitoring-checkpoints.jsonl`.
+A separate four-hour observation recorded 236 successful health samples and no container restarts. Average CPU was about 0.44%, with a 22.65% peak. Average memory was about 32.10 MiB, with a 79.70 MiB peak. One WebSocket read warning recovered after six seconds; another warning just after the observation did the same. The sanitized checkpoint file is kept locally and is not included in this repository.

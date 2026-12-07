@@ -9,10 +9,9 @@ Run the UpRock CLI and earning daemon in a Docker container. Docker keeps the CL
 
 ## Start the container
 
-From the project folder:
+From the repository root:
 
 ```sh
-cd /root/uprock
 docker compose up -d --build
 docker compose ps
 ```
@@ -74,4 +73,4 @@ The `-v` option deletes the named volume. You will need to log in again.
 - If no email arrives, check your spam folder and confirm the address. You can request another code with `get-code`.
 - If the code is rejected, request a fresh one and retry.
 
-For project behavior and known limits, see [project.md](project.md). For implementation details, see [technical.md](technical.md).
+For project behavior and known limits, see [project.md](docs/project.md). For implementation details, see [technical.md](docs/technical.md).

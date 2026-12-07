@@ -19,10 +19,11 @@ RUN HOME=/home/node/.uprock-build-home UPROCK_HOME=/home/node/.uprock-build-home
     npm install --global --prefix /opt/uprock-cli/base --omit=dev uprock@latest \
     && rm -rf /home/node/.uprock-build-home
 
-COPY --chown=node:node app.sh health-server.js version-check.js /usr/local/bin/
-RUN chmod 0755 /usr/local/bin/app.sh
-
+COPY --chown=node:node app/ /app/
+USER root
+RUN chmod 0755 /app/app.sh \
+    && ln -s /app/app.sh /usr/local/bin/app.sh
 USER node
 VOLUME ["/data"]
-ENTRYPOINT ["/usr/local/bin/app.sh"]
+ENTRYPOINT ["/app/app.sh"]
 CMD ["supervisor"]

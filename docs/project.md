@@ -8,7 +8,7 @@ The named `uprock-data` volume stores the CLI’s login and local state under `/
 
 ## Login and daemon supervision
 
-`app.sh get-code EMAIL` requests a login code and saves the session ID. `app.sh post-code CODE` submits the code, checks for a newer CLI, then starts the daemon. The supervisor checks the daemon every 30 seconds and tries to start it again if it stops.
+The source script, `app/app.sh`, handles login and daemon supervision. In the image, it lives at `/app/app.sh` and is linked as `app.sh` on `PATH`. Use `docker compose exec uprock app.sh get-code EMAIL` to request a login code and `docker compose exec uprock app.sh post-code CODE` to submit it. The supervisor checks the daemon every 30 seconds and tries to start it again if it stops.
 
 The login code is passed as a process argument. Avoid submitting it on a shared machine where other users can inspect running processes.
 
@@ -34,4 +34,4 @@ The health endpoint listens on `0.0.0.0:9876` without authentication. Anyone who
 - Update rollback checks whether `uprock daemon status` succeeds. It does not require the full `/health` response to be healthy, so a running but degraded daemon may not trigger rollback.
 - If the daily registry check fails, the next scheduled attempt is the following UTC midnight. Restarting the container triggers another startup check.
 
-A four-hour observation is recorded in `monitoring-checkpoints.jsonl`. It contains sanitized health and resource summaries, not raw logs. See [technical.md](technical.md) for implementation notes and test results. Use [README.md](README.md) to start and operate the container.
+A four-hour observation was recorded during verification. Its sanitized checkpoint file is kept locally and is not included in this repository. See [technical.md](technical.md) for implementation notes and test results. Use [README.md](../README.md) to start and operate the container.
