@@ -1,0 +1,20 @@
+services:
+  uprock:
+    build: .
+    image: local/uprock:latest
+    container_name: uprock
+    restart: unless-stopped
+    init: true
+    shm_size: 1gb
+    ports:
+      - "0.0.0.0:9876:9876"
+    environment:
+      HOME: /data
+      UPROCK_HOME: /data
+      HEALTH_BIND_ADDRESS: 0.0.0.0
+      HEALTH_PORT: "9876"
+    volumes:
+      - uprock-data:/data
+
+volumes:
+  uprock-data:
