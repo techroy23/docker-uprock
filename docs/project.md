@@ -8,7 +8,7 @@ The named `uprock-data` volume stores the CLI’s login and local state under `/
 
 ## Login and daemon supervision
 
-The source script, `app/app.sh`, handles login and daemon supervision. In the image, it lives at `/app/app.sh` and is linked as `app.sh` on `PATH`. Use `docker compose exec uprock app.sh get-code EMAIL` to request a login code and `docker compose exec uprock app.sh post-code CODE` to submit it. The supervisor checks the daemon every 30 seconds and tries to start it again if it stops.
+The source script, `app/app.sh`, handles login and daemon supervision. In the image, it lives at `/app/app.sh` and is linked as `app.sh` on `PATH`. Use `docker compose exec uprock app.sh get-code EMAIL` to request a login code; the wrapper prints the matching `post-code` command to run after the email arrives. It confirms the code and starts the daemon, then reports when the daemon is running. The supervisor checks the daemon every 30 seconds and tries to start it again if it stops.
 
 The login code is passed as a process argument. Avoid submitting it on a shared machine where other users can inspect running processes.
 

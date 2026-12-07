@@ -30,7 +30,24 @@ When the email arrives, submit its code:
 docker compose exec uprock app.sh post-code 1234567
 ```
 
-Replace the examples with your email address and code. The code is passed as a process argument, so do not run the command in a shared environment where other users can inspect process arguments.
+The wrapper prints the next command to run:
+
+```text
+Requesting a login code...
+Login code requested. Check your email, then run:
+  docker compose exec uprock app.sh post-code CODE
+```
+
+After a successful confirmation, expect:
+
+```text
+Login confirmed.
+Checking for UpRock CLI updates...
+Starting the UpRock daemon...
+UpRock daemon is running.
+```
+
+Replace `you@example.com` and `1234567` with your account email and one-time code. The wrapper handles CLI confirmation and daemon startup for you; do not run `uprock auth confirm` or `uprock daemon install` manually. The code is passed as a process argument, so do not submit it on a shared machine where other users can inspect process arguments.
 
 ## Check the daemon
 

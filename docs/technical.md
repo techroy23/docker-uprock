@@ -14,6 +14,8 @@
 - `post-code CODE` confirms the code, enables daemon supervision with `/data/.uprock-daemon-enabled`, checks for updates, and starts the daemon.
 - `supervisor` runs the startup check, health server, log forwarder, daemon monitor, and UTC update schedule.
 
+The login wrapper hides the CLI’s conflicting success instructions and prints the Compose command for the next step. It also reports its own daemon-start result instead of suggesting `uprock daemon install`, which is not needed inside this container.
+
 The daemon log is `/data/.local/share/UpRock/logs/daemon.log`. The forwarder waits for this file, writes its last ten lines, then follows new lines to Docker stdout. It does not redact or filter them.
 
 ## Update flow

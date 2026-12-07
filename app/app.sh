@@ -289,19 +289,30 @@ request_login_code() {
   fi
 
   email_address="$1"
-  printf 'Requesting a login code for %s...\n' "$email_address"
-  session_identifier="$(uprock auth request --email "$email_address")"
-  if [ -z "$session_identifier" ]; then
-    printf 'Error: UpRock returned an empty session ID.\n' >&2
+  printf 'Requesting a login code...\n'
+  request_diagnostic_file="$(mktemp)"
+  if ! session_identifier="$(uprock auth request --email "$email_address" 2>"$request_diagnostic_file")"; then
+    cat "$request_diagnostic_file" >&2
+    rm -f "$request_diagnostic_file"
+    unset email_address session_identifier
     return 1
   fi
+  if [ -z "$session_identifier" ]; then
+    cat "$request_diagnostic_file" >&2
+    rm -f "$request_diagnostic_file"
+    printf 'Error: UpRock returned an empty session ID.\n' >&2
+    unset email_address session_identifier
+    return 1
+  fi
+  rm -f "$request_diagnostic_file"
 
   umask 077
   temporary_session_file="${SESSION_FILE}.tmp"
   printf '%s\n' "$session_identifier" > "$temporary_session_file"
   mv "$temporary_session_file" "$SESSION_FILE"
   unset email_address session_identifier
-  printf 'Login code requested. Check your email, then run: %s post-code CODE\n' "$0"
+  printf 'Login code requested. Check your email, then run:\n'
+  printf '  docker compose exec uprock app.sh post-code CODE\n'
 }
 
 submit_login_code() {
@@ -310,34 +321,38 @@ submit_login_code() {
     return 2
   fi
   if [ ! -s "$SESSION_FILE" ]; then
-    printf 'Error: No saved login session. Run app.sh get-code EMAIL first.\n' >&2
+    printf 'Error: No saved login session. Run docker compose exec uprock app.sh get-code EMAIL first.\n' >&2
     return 1
   fi
 
   IFS= read -r session_identifier < "$SESSION_FILE"
   verification_code="$1"
-  if ! uprock auth confirm --session "$session_identifier" --code "$verification_code"; then
+  if ! uprock auth confirm --session "$session_identifier" --code "$verification_code" >/dev/null 2>&1; then
     unset verification_code session_identifier
+    printf 'Login confirmation failed. Check the code or request a fresh one with get-code.\n' >&2
     return 1
   fi
 
   unset verification_code session_identifier
   rm -f "$SESSION_FILE"
   : > "$DAEMON_ENABLED_FILE"
-  printf 'Login confirmed. Checking for UpRock CLI updates before starting the daemon.\n'
-  apply_startup_uprock_update
+  printf 'Login confirmed.\n'
+  printf 'Checking for UpRock CLI updates...\n'
+  apply_startup_uprock_update >/dev/null
   printf 'Starting the UpRock daemon...\n'
-  if ! start_uprock_daemon_and_wait uprock; then
+  if ! start_uprock_daemon_and_wait uprock >/dev/null 2>&1; then
     if [ "$UPROCK_STARTUP_UPDATE_APPLIED" = true ]; then
-      rollback_startup_uprock_update 'post_code' || true
-      if start_uprock_daemon_and_wait uprock; then
-        printf 'The previous UpRock CLI version started after update rollback.\n'
+      rollback_startup_uprock_update 'post_code' >/dev/null || true
+      if start_uprock_daemon_and_wait uprock >/dev/null 2>&1; then
+        printf 'UpRock daemon is running with the previous CLI version.\n'
         return 0
       fi
     fi
+    printf 'Error: UpRock daemon did not start. Check docker compose logs --tail=50 uprock.\n' >&2
     return 1
   fi
   UPROCK_STARTUP_UPDATE_APPLIED=false
+  printf 'UpRock daemon is running.\n'
 }
 
 start_log_forwarder() {
