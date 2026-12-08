@@ -17,7 +17,7 @@ docker run -d \
   --restart unless-stopped \
   --init \
   --shm-size=1gb \
-  --publish 0.0.0.0:9876:9876 \
+  --publish 127.0.0.1:9876:9876 \
   --env HOME=/data \
   --env UPROCK_HOME=/data \
   --env HEALTH_BIND_ADDRESS=0.0.0.0 \
@@ -29,7 +29,7 @@ docker ps --filter name=uprock
 
 Docker stores the UpRock login and settings in the `uprock-data` volume. The `--shm-size` option gives Chromium 1 GiB of shared memory; it does not set a container memory limit.
 
-Port `9876` is published on all host interfaces. The health endpoint has no authentication, so keep it off untrusted networks.
+The host-side binding is loopback-only. Inside the container, the health server listens on its container interfaces so Docker can forward the port. To allow access from other machines, change the host IP in the `--publish` option to `0.0.0.0`; the endpoint has no authentication, so expose it only on a trusted network. Docker documents a same-local-network caveat for localhost-published ports on Engine versions older than 28.0.0.
 
 ## Log in
 
@@ -95,7 +95,7 @@ docker volume rm uprock-data
 
 ## Build from source
 
-The repository's `docker-compose.yml` builds the image locally. Use this path only if you want to build from source:
+The repository's `docker-compose.yml` builds the image locally and binds the health port to `127.0.0.1` by default. Set `HEALTH_HOST_BIND_ADDRESS` in your shell or Compose `.env` file to change the host binding. Use `0.0.0.0` only when remote access is intentional; the endpoint has no authentication. The container-internal `HEALTH_BIND_ADDRESS=0.0.0.0` is separate and lets Docker forward requests. Use this path only if you want to build from source:
 
 ```sh
 docker compose up -d --build

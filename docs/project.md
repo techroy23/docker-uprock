@@ -24,7 +24,7 @@ The `latest` tag can change between builds, so builds are not version-reproducib
 
 `GET /health` reports daemon, authentication, earning, browser, work, speed-test, WebSocket, and resource status. Browser results older than 90 minutes count as stale, based on the four-hour observation. The response omits raw log messages and sensitive log fields.
 
-The health endpoint listens on `0.0.0.0:9876` without authentication. Anyone who can reach that port can read its status response. Keep it on a trusted network.
+Inside the container, the health server listens on `0.0.0.0:9876` so Docker can forward requests. Compose binds host port `9876` to `127.0.0.1` by default. Set `HEALTH_HOST_BIND_ADDRESS` to override the host binding. The endpoint has no authentication, so expose it beyond localhost only when needed and on a trusted network.
 
 ## Current setup and limits
 

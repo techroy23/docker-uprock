@@ -4,7 +4,7 @@
 
 `Dockerfile` uses Node 22 Bookworm slim, sets `/app` as the working directory, installs `uprock@latest` as the non-root `node` user under `/opt/uprock-cli/base`, and adds Chromium’s headless shell. `docker-compose.yml` builds the image as `local/uprock:latest`.
 
-`docker-compose.yml` publishes `0.0.0.0:9876:9876`, leaves the Docker memory limit unset, sets `/dev/shm` to 1 GB, and mounts the named `uprock-data` volume at `/data`. Runtime-installed CLI versions live under `/opt/uprock-cli`, outside that volume. Recreating the container removes those versions; the startup check fetches the current npm version again.
+`docker-compose.yml` binds host port `9876` to `127.0.0.1` by default, with `HEALTH_HOST_BIND_ADDRESS` available for an explicit override. The health server listens on `0.0.0.0` inside the container so Docker can forward requests. The Compose file leaves the Docker memory limit unset, sets `/dev/shm` to 1 GB, and mounts the named `uprock-data` volume at `/data`. Runtime-installed CLI versions live under `/opt/uprock-cli`, outside that volume. Recreating the container removes those versions; the startup check fetches the current npm version again.
 
 ## Entry point and login
 
@@ -36,9 +36,9 @@ The image build and runtime updater both use npm’s moving `latest` tag. Builds
 
 ## Health and privacy
 
-`app/health-server.js` serves `GET /health` on `0.0.0.0:9876`. It reports daemon, authentication, earning, browser, work, speed-test, WebSocket, event, and cgroup resource status. Event and severity counts cover the last four hours, with a 2 MiB log-read cap. The endpoint keeps up to 20 recent sanitized issue summaries and does not return raw log lines or structured payloads. Browser checks older than 90 minutes are stale.
+`app/health-server.js` serves `GET /health` on `0.0.0.0:9876` inside the container. It reports daemon, authentication, earning, browser, work, speed-test, WebSocket, event, and cgroup resource status. Event and severity counts cover the last four hours, with a 2 MiB log-read cap. The endpoint keeps up to 20 recent sanitized issue summaries and does not return raw log lines or structured payloads. Browser checks older than 90 minutes are stale.
 
-The endpoint has no authentication. Compose publishes it on all host interfaces, so network reachability depends on the host and network configuration. The daemon logs are different: Docker receives the complete, unfiltered output as requested.
+The endpoint has no authentication. Compose publishes container port `9876` on host `127.0.0.1` by default. Set `HEALTH_HOST_BIND_ADDRESS` to another host IP to override this; remote exposure should be deliberate. The daemon logs are different: Docker receives the complete, unfiltered output as requested.
 
 The daemon-status probe used during update rollback checks process status, not every health field. A daemon may pass that probe and later show degraded authentication, earning, browser, or network health.
 

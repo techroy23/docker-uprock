@@ -7,7 +7,7 @@ services:
     init: true
     shm_size: 1gb
     ports:
-      - "0.0.0.0:9876:9876"
+      - "${HEALTH_HOST_BIND_ADDRESS:-127.0.0.1}:9876:9876"
     environment:
       HOME: /data
       UPROCK_HOME: /data
