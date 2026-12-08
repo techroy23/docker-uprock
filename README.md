@@ -66,16 +66,20 @@ docker logs -f uprock
 
 The health endpoint reports daemon, login, earning, browser, and resource status. Docker logs contain unfiltered daemon output and may include IP addresses, location details, or ticket data. Review logs before sharing them.
 
-## Update the image
+## Updates
 
-The GitHub Actions workflow publishes `latest` to GHCR weekly, on Sunday at 00:00 UTC. Pull the new image and recreate the container to use it:
+The supervisor checks for UpRock CLI updates when the container starts and every day at 00:00 UTC. When a new version is available, it installs it separately, switches to it, and restarts the daemon if it was running. If the new CLI cannot start the daemon, the supervisor rolls back to the previous version. You do not need to pull or redeploy the container just to update the UpRock CLI.
+
+The GitHub Actions workflow also publishes a new `latest` image to GHCR every Sunday at 00:00 UTC. A running container does not pull that image automatically. Recreating the container is optional and only needed when you want to use a newer image build.
+
+To refresh the image manually:
 
 ```sh
 docker pull ghcr.io/techroy23/docker-uprock:latest
 docker rm -f uprock
 ```
 
-Then run the `docker run` command from the start section again. The named volume keeps your login data when you replace the container. The supervisor also checks for UpRock CLI updates at startup and every day at 00:00 UTC.
+Then run the `docker run` command from [Start the prebuilt image](#start-the-prebuilt-image) again. The `uprock-data` volume keeps your login and settings.
 
 ## Stop or remove the container
 
