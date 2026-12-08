@@ -85,3 +85,24 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Verify published image tags and platforms
+        shell: bash
+        env:
+          GHCR_IMAGE: ${{ steps.image.outputs.ghcr_image }}
+          DOCKER_HUB_IMAGE: ${{ steps.image.outputs.dockerhub_image }}
+          WEEKLY_TAG: ${{ steps.image.outputs.date_tag }}
+        run: |
+          set -euo pipefail
+
+          for image_reference in \
+            "${GHCR_IMAGE}:latest" \
+            "${GHCR_IMAGE}:${WEEKLY_TAG}" \
+            "${DOCKER_HUB_IMAGE}:latest" \
+            "${DOCKER_HUB_IMAGE}:${WEEKLY_TAG}"; do
+            echo "Inspecting ${image_reference}"
+            manifest_output="$(docker buildx imagetools inspect "${image_reference}")"
+            printf '%s\n' "${manifest_output}"
+            grep -q 'Platform: linux/amd64' <<< "${manifest_output}"
+            grep -q 'Platform: linux/arm64' <<< "${manifest_output}"
+          done
