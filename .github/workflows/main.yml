@@ -103,6 +103,6 @@ jobs:
             echo "Inspecting ${image_reference}"
             manifest_output="$(docker buildx imagetools inspect "${image_reference}")"
             printf '%s\n' "${manifest_output}"
-            grep -q 'Platform: linux/amd64' <<< "${manifest_output}"
-            grep -q 'Platform: linux/arm64' <<< "${manifest_output}"
+            grep -Eq 'Platform:[[:space:]]+linux/amd64' <<< "${manifest_output}"
+            grep -Eq 'Platform:[[:space:]]+linux/arm64' <<< "${manifest_output}"
           done
