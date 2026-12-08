@@ -1,42 +1,51 @@
 # UpRock in Docker
 
-Run the UpRock CLI and earning daemon in a Docker container. Docker keeps the CLI’s saved state in a named volume, so rebuilding the image does not erase your login.
+Run the public, prebuilt image from GHCR. You do not need to clone this repository or build the image. The image supports `linux/amd64` and `linux/arm64`.
 
 ## Requirements
 
-- Docker with the Compose plugin, running on your machine.
+- Docker Engine or Docker Desktop.
 - An UpRock account and access to its email address.
 
-## Start the container
-
-From the repository root:
+## Start the prebuilt image
 
 ```sh
-docker compose up -d --build
-docker compose ps
+docker pull ghcr.io/techroy23/docker-uprock:latest
+docker volume create uprock-data
+docker run -d \
+  --name uprock \
+  --restart unless-stopped \
+  --init \
+  --shm-size=1gb \
+  --publish 0.0.0.0:9876:9876 \
+  --env HOME=/data \
+  --env UPROCK_HOME=/data \
+  --env HEALTH_BIND_ADDRESS=0.0.0.0 \
+  --env HEALTH_PORT=9876 \
+  --volume uprock-data:/data \
+  ghcr.io/techroy23/docker-uprock:latest
+docker ps --filter name=uprock
 ```
+
+Docker stores the UpRock login and settings in the `uprock-data` volume. The `--shm-size` option gives Chromium 1 GiB of shared memory; it does not set a container memory limit.
+
+Port `9876` is published on all host interfaces. The health endpoint has no authentication, so keep it off untrusted networks.
 
 ## Log in
 
 Request a code at the email address on your UpRock account:
 
 ```sh
-docker compose exec uprock app.sh get-code you@example.com
+docker exec uprock app.sh get-code you@example.com
 ```
 
-When the email arrives, submit its code:
+When the email arrives, submit the code:
 
 ```sh
-docker compose exec uprock app.sh post-code 1234567
+docker exec uprock app.sh post-code 1234567
 ```
 
-The wrapper prints the next command to run:
-
-```text
-Requesting a login code...
-Login code requested. Check your email, then run:
-  docker compose exec uprock app.sh post-code CODE
-```
+Replace the examples with your account email and one-time code. After requesting a code, the wrapper prints a `docker compose exec` suggestion. Since this quick start uses `docker run`, submit the code with the `docker exec` command above instead. The code is passed as a process argument, so do not submit it on a shared machine where other users can inspect process arguments.
 
 After a successful confirmation, expect:
 
@@ -47,47 +56,57 @@ Starting the UpRock daemon...
 UpRock daemon is running.
 ```
 
-Replace `you@example.com` and `1234567` with your account email and one-time code. The wrapper handles CLI confirmation and daemon startup for you; do not run `uprock auth confirm` or `uprock daemon install` manually. The code is passed as a process argument, so do not submit it on a shared machine where other users can inspect process arguments.
-
 ## Check the daemon
 
 ```sh
-docker compose exec uprock /opt/uprock-cli/current/bin/uprock daemon status
+docker exec uprock /opt/uprock-cli/current/bin/uprock daemon status
 curl http://127.0.0.1:9876/health
-docker compose logs -f uprock
+docker logs -f uprock
 ```
 
-The health endpoint reports daemon, login, earning, browser, and resource status. It has no authentication and listens on all network interfaces at port 9876. Keep that port away from untrusted networks.
+The health endpoint reports daemon, login, earning, browser, and resource status. Docker logs contain unfiltered daemon output and may include IP addresses, location details, or ticket data. Review logs before sharing them.
 
-Docker logs contain the daemon’s unfiltered output. They may include IP addresses, location details, or ticket data. Review logs before sharing them.
+## Update the image
 
-## Updates
+The GitHub Actions workflow publishes `latest` to GHCR weekly, on Sunday at 00:00 UTC. Pull the new image and recreate the container to use it:
 
-The image installs `uprock@latest` at build time. The supervisor also checks for a newer version before starting the daemon and every day at 00:00 UTC. It installs updates into a separate directory and rolls back if the updated daemon fails to start.
+```sh
+docker pull ghcr.io/techroy23/docker-uprock:latest
+docker rm -f uprock
+```
 
-The npm `latest` tag can move, so two image builds may contain different CLI versions. Runtime-installed versions are stored outside `/data`; recreating the container downloads the latest version again. The named data volume keeps the saved login state.
+Then run the `docker run` command from the start section again. The named volume keeps your login data when you replace the container. The supervisor also checks for UpRock CLI updates at startup and every day at 00:00 UTC.
 
 ## Stop or remove the container
 
-Stop the container and keep its data:
+Stop it and keep the container and data:
 
 ```sh
-docker compose down
+docker stop uprock
 ```
 
-Start it again with `docker compose up -d`. To delete the saved state too, run:
+Start it again with `docker start uprock`. To remove the container but keep the saved data, run `docker rm -f uprock`.
+
+To delete the saved login and settings too, remove the volume:
 
 ```sh
-docker compose down -v
+docker volume rm uprock-data
 ```
 
-The `-v` option deletes the named volume. You will need to log in again.
+## Build from source
+
+The repository's `docker-compose.yml` builds the image locally. Use this path only if you want to build from source:
+
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+For project behavior and known limits, see [project.md](docs/project.md). For implementation details, see [technical.md](docs/technical.md).
 
 ## Troubleshooting
 
 - If Docker cannot connect, start Docker Desktop or the Docker service.
-- If the container stops, check `docker compose ps` and `docker compose logs --tail=50 uprock`.
+- If the container stops, check `docker ps -a --filter name=uprock` and `docker logs --tail=50 uprock`.
 - If no email arrives, check your spam folder and confirm the address. You can request another code with `get-code`.
 - If the code is rejected, request a fresh one and retry.
-
-For project behavior and known limits, see [project.md](docs/project.md). For implementation details, see [technical.md](docs/technical.md).
